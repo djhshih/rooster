@@ -192,9 +192,6 @@ for (i in 1:nplayers) {
 dir5_all <- rep("<=", nplayers);
 rhs5_all <- rep(ninnings - min_nplayersits, nplayers);
 
-# ensure that no player sits two innings consecutively
-
-
 
 s <- lp(
 	direction = "max",
@@ -218,25 +215,34 @@ count_fieldings <- function(F) {
 	apply(F, 1, sum)
 }
 
+# table of whether a player fields each inning
 fields <- matrix(unlist(lapply(Gs, count_fieldings)), nrow=nplayers);
 rownames(fields) <- rownames(S);
-npfields <- apply(fields, 1, sum)
 
 
-fielding_to_lineup <- function(F, S) {
+fielding_to_lineup <- function(F, S, abbrev=TRUE) {
 	rn <- rownames(S);
+
+	if (abbrev) {
+		rn <- gsub("(.+) (.).*", "\\1 \\2", rn);
+	}
+
 	cn <- colnames(S);
 	lineup <- rn[apply(F == 1, 2, which)];
 	names(lineup) <- colnames(S);
-	lineup
+
+	# fill in cheerleaders
+	off <- rn[apply(F, 1, sum) == 0];
+	names(off) <- rep("CL", length(off));
+	
+	c(lineup, off)
 }
 
-lapply(Gs, FUN=fielding_to_lineup, S=S);
 
 
 inning_distance <- function(x, y) {
-	(sum(x == 0 & y == 0) * 1.0) +
-	(sum(x == 1 & y == 1) * 0.5)
+	(sum(x == 0 & y == 0) * 1.0)
+	#(sum(x == 0 & y == 0) * 1.0) + (sum(x == 1 & y == 1) * 0.1)
 }
 
 inning_distance_matrix <- function(X) {
@@ -249,8 +255,33 @@ inning_distance_matrix <- function(X) {
 	Y
 }
 
-h <- hclust(as.dist(inning_distance_matrix(fields)));
-plot(h);
+d <- inning_distance_matrix(fields);
 
-fields[, h$order]
+# select inning order by greedily select pair that has minimal conflict
+# NOTE: this is not optimum
+inning_rank <- integer(ninnings);
+ranked <- order(apply(d, 2, function(z) sum(z == 0)));
+k <- ranked[1]
+for (i in 1:ninnings) {
+	inning_rank[k] <- i;
+	if (i == ninnings) break;
+	idx <- inning_rank == 0;
+	min.idx <- which.min(d[, k][idx]);
+	k <- match(min.idx, cumsum(idx));
+}
+
+inning_order <- order(inning_rank);
+
+Gs.ordered <- Gs[inning_order];
+
+fields.ordered <- fields[, inning_order]
+
+flineup.list <- lapply(Gs.ordered, FUN=fielding_to_lineup, S=S);
+flineup <- matrix(unlist(flineup.list), ncol=ninnings);
+rownames(flineup) <- names(flineup.list[[1]]);
+colnames(flineup) <- 1:ninnings;
+
+npfields <- apply(fields.ordered, 1, sum)
+
+qwrite(flineup, "fielding_lineup.mtx");
 
