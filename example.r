@@ -3,12 +3,34 @@ library(lpSolve);
 
 min_females <- 3;
 
-x <- qread("fielding.tsv");
+x <- qread("players.tsv");
+fielding <- qread("fielding.tsv");
+importance <- qread("importance.tsv");
+preference <- qread("preference.tsv");
 attendance <- readLines("attendance.txt");
+
 x <- x[x$player %in% attendance, ];
 
-S <- as.matrix(x[, 4:ncol(x)]);
-rownames(S) <- x[,1];
+fielding <- fielding[match(x$player, fielding$player), ];
+preference <- preference[match(x$player, preference$player), ];
+
+
+w <- c(1, 1, 0.1)
+
+multrows <- function(A, b) {
+	t(t(A) * b)
+} 
+
+addrows <- function(A, b) {
+	t(t(A) + b)
+} 
+
+# factor in fielding performances, preference, and importances
+tmp <- w[1] * as.matrix(fielding[, 2:ncol(fielding)]) +
+	w[2] * as.matrix(preference[, 2:ncol(preference)]);
+S <- addrows(tmp, w[3] * importance$score);
+rownames(S) <- fielding$player;
+
 
 nplayers <- nrow(S);
 npos <- ncol(S);
