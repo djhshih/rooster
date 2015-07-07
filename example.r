@@ -1,6 +1,8 @@
 library(io);
 library(lpSolve);
 
+min_females <- 3;
+
 x <- qread("fielding.tsv");
 attendance <- readLines("attendance.txt");
 x <- x[x$player %in% attendance, ];
@@ -38,42 +40,6 @@ mean_nplayersits <- nsits / nplayers;
 max_nplayersits <- floor(mean_nplayersits + nplayersits_pad);
 min_nplayersits <- floor(mean_nplayersits);
 
-sit_rank <- order(x$starting, tscores_player);
-x[sit_rank, ]
-
-
-# allocate sits
-# sits for each player
-npsits <- numeric(nplayers);
-nsits_remaining <- nsits;
-i <- 1;
-while (nsits_remaining > 0) {
-	npsits[sit_rank[i]] <- npsits[sit_rank[i]] + 1;
-	i <- i + 1;
-	if (i > nplayers) i <- 1;
-	nsits_remaining <- nsits_remaining - 1;
-}
-
-
-# determine which players sit together
-# constraint: minimum of 3 female fielders
-# objective: maximize the minimum total score of fielders in any inning
-min_females <- 3;
-sits <- lapply(1:nplayers, function(i) list());
-
-# 6 female players => maximum of 6 players - 3 fielders = 3 female players sit per inning
-nfemales <- sum(x$gender == "F");
-max_female_sit <- nfemales - min_females;
-stopifnot(max_female_sit > 0);
-
-
-
-
-f <- sample(1:nplayers, npos);
-F <- matrix(0, nrow=nplayers, ncol=npos);
-for (i in 1:npos) {
-	F[f[i], i] <- 1;
-}
 
 check_fielding <- function(x) {
 	valid <- TRUE;
@@ -86,14 +52,9 @@ check_fielding <- function(x) {
 	valid
 }
 
-check_fielding(F);
-
 score_fielding <- function(F, S) {
 	sum(F * S)
 }
-
-score_fielding(F, S);
-
 
 repmat <- function(x, m=1, n=1) {
 	y <- NULL;
@@ -248,9 +209,4 @@ inning_distance_matrix <- function(X) {
 	}
 	Y
 }
-
-h <- hclust(as.dist(inning_distance_matrix(fields)));
-plot(h);
-
-fields[, h$order]
 
