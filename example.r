@@ -1,21 +1,46 @@
 library(io);
 library(lpSolve);
+library(argparser);
 
-min_females <- 3;
+pr <- arg_parser("Rostering program that makes you say 'oo' instead of 'aw'");
+pr <- add_argument(pr, "--min_females", "minimum number of female fielders", 3);
+pr <- add_argument(pr, "--weights",
+	"weights for fielding ability, preference, and importance");
+pr <- add_argument(pr, "--ability", "player fielding ability file");
+pr <- add_argument(pr, "--preference", "player fielding preference file");
+pr <- add_argument(pr, "--importance", "fielding position importance file");
+pr <- add_argument(pr, "--attendance", "attendance list file");
+pr <- add_argument(pr, "players", "players information file");
+pr <- add_argument(pr, "flineup", "fielding lineup output file");
 
-x <- qread("players.tsv");
-fielding <- qread("fielding.tsv");
-importance <- qread("importance.tsv");
-preference <- qread("preference.tsv");
-attendance <- readLines("attendance.txt");
+#argv <- parse_args(pr);
+argv <- parse_args(pr, c(
+	"--ability", "fielding.tsv",
+	"--preference", "preference.tsv",
+	"--importance", "importance.tsv",
+	"--attendance", "attendance.txt",
+	"players.tsv",
+	"fielding_lineup.mtx"
+));
+
+min_females <- argv$min_females;
+if (is.na(argv$weights)) {
+	weights <- c(1, 0.1, 1)
+} else {
+	weights <- argv$weights;
+}
+
+x <- qread(argv$players);
+fielding <- qread(argv$ability);
+preference <- qread(argv$preference);
+importance <- qread(argv$importance);
+attendance <- readLines(argv$attendance);
 
 x <- x[x$player %in% attendance, ];
 
 fielding <- fielding[match(x$player, fielding$player), ];
 preference <- preference[match(x$player, preference$player), ];
 
-
-w <- c(1, 1, 0.1)
 
 multrows <- function(A, b) {
 	t(t(A) * b)
@@ -25,10 +50,10 @@ addrows <- function(A, b) {
 	t(t(A) + b)
 } 
 
-# factor in fielding performances, preference, and importances
-tmp <- w[1] * as.matrix(fielding[, 2:ncol(fielding)]) +
-	w[2] * as.matrix(preference[, 2:ncol(preference)]);
-S <- addrows(tmp, w[3] * importance$score);
+# factor in fielding performances, preferences, and importances
+tmp <- weights[1] * as.matrix(fielding[, 2:ncol(fielding)]) +
+	weights[2] * as.matrix(preference[, 2:ncol(preference)]);
+S <- addrows(tmp, weights[3] * importance$score);
 rownames(S) <- fielding$player;
 
 
@@ -266,5 +291,5 @@ colnames(flineup) <- 1:ninnings;
 
 npfields <- apply(fields.ordered, 1, sum)
 
-qwrite(flineup, "fielding_lineup.mtx");
+qwrite(flineup, argv$flineup);
 
